@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkSmart — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<!-- SIDEBAR NAV -->
+<nav class="sidebar">
+    <div class="brand">
+        <span class="brand-icon">🅿</span>
+        <span class="brand-name">ParkSmart</span>
+    </div>
+    <ul class="nav-links">
+        <li><a href="/" class="active"><span>⬛</span> Dashboard</a></li>
+        <li><a href="/check-in"><span>⬆</span> Check In</a></li>
+        <li><a href="/check-out"><span>⬇</span> Check Out</a></li>
+        <li><a href="/records"><span>🗒</span> Records</a></li>
+        <li><a href="/slots"><span>🔲</span> Slots Map</a></li>
+        <li><a href="/h2-console" target="_blank"><span>🗄</span> DB Console</a></li>
+    </ul>
+    <div class="sidebar-footer">
+        <span class="version">v1.0.0</span>
+    </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="main-content">
+    <header class="page-header">
+        <div>
+            <h1>Dashboard</h1>
+            <p class="subtitle">Real-time parking overview</p>
+        </div>
+        <div class="header-actions">
+            <span class="live-badge">● LIVE</span>
+            <a href="/check-in" class="btn btn-primary">+ Check In Vehicle</a>
+        </div>
+    </header>
+
+    <!-- STATS GRID -->
+    <section class="stats-grid">
+        <div class="stat-card stat-available">
+            <div class="stat-label">Available Slots</div>
+            <div class="stat-value" th:text="${stats.availableSlots}">0</div>
+            <div class="stat-sub" th:text="${stats.totalSlots} + ' total'"></div>
+        </div>
+        <div class="stat-card stat-occupied">
+            <div class="stat-label">Occupied</div>
+            <div class="stat-value" th:text="${stats.occupiedSlots}">0</div>
+            <div class="stat-sub" th:text="${stats.occupancyRate} + '% occupancy'"></div>
+        </div>
+        <div class="stat-card stat-revenue">
+            <div class="stat-label">Today's Revenue</div>
+            <div class="stat-value">$<span th:text="${stats.revenueToday != null ? #numbers.formatDecimal(stats.revenueToday, 1, 2) : '0.00'}">0.00</span></div>
+            <div class="stat-sub" th:text="${stats.completedToday} + ' checkouts today'"></div>
+        </div>
+        <div class="stat-card stat-active">
+            <div class="stat-label">Active Vehicles</div>
+            <div class="stat-value" th:text="${stats.activeRecords}">0</div>
+            <div class="stat-sub">currently parked</div>
+        </div>
+    </section>
+
+    <!-- SLOT TYPE BREAKDOWN -->
+    <section class="section-card">
+        <h2 class="section-title">Slot Availability by Type</h2>
+        <div class="slot-breakdown">
+            <div class="slot-type-row">
+                <div class="slot-type-info">
+                    <span class="slot-badge badge-vip">VIP</span>
+                    <span class="slot-rate">$<span th:text="${#numbers.formatDecimal(hourlyRate * 2, 1, 2)}">5.00</span>/hr</span>
+                </div>
+                <div class="slot-bar-wrap">
+                    <div class="slot-bar">
+                        <div class="slot-bar-fill fill-vip"
+                             th:style="'width:' + (${stats.vipSlots} > 0 ? ${stats.vipOccupied} * 100 / ${stats.vipSlots} : 0) + '%'"></div>
+                    </div>
+                    <span class="slot-count"
+                          th:text="${stats.vipSlots - stats.vipOccupied} + ' / ' + ${stats.vipSlots} + ' free'"></span>
+                </div>
+            </div>
+            <div class="slot-type-row">
+                <div class="slot-type-info">
+                    <span class="slot-badge badge-std">STANDARD</span>
+                    <span class="slot-rate">$<span th:text="${#numbers.formatDecimal(hourlyRate, 1, 2)}">2.50</span>/hr</span>
+                </div>
+                <div class="slot-bar-wrap">
+                    <div class="slot-bar">
+                        <div class="slot-bar-fill fill-std"
+                             th:style="'width:' + (${stats.standardSlots} > 0 ? ${stats.standardOccupied} * 100 / ${stats.standardSlots} : 0) + '%'"></div>
+                    </div>
+                    <span class="slot-count"
+                          th:text="${stats.standardSlots - stats.standardOccupied} + ' / ' + ${stats.standardSlots} + ' free'"></span>
+                </div>
+            </div>
+            <div class="slot-type-row">
+                <div class="slot-type-info">
+                    <span class="slot-badge badge-compact">COMPACT</span>
+                    <span class="slot-rate">$<span th:text="${#numbers.formatDecimal(hourlyRate * 0.75, 1, 2)}">1.88</span>/hr</span>
+                </div>
+                <div class="slot-bar-wrap">
+                    <div class="slot-bar">
+                        <div class="slot-bar-fill fill-compact"
+                             th:style="'width:' + (${stats.compactSlots} > 0 ? ${stats.compactOccupied} * 100 / ${stats.compactSlots} : 0) + '%'"></div>
+                    </div>
+                    <span class="slot-count"
+                          th:text="${stats.compactSlots - stats.compactOccupied} + ' / ' + ${stats.compactSlots} + ' free'"></span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ACTIVE VEHICLES TABLE -->
+    <section class="section-card">
+        <div class="section-header">
+            <h2 class="section-title">Currently Parked Vehicles</h2>
+            <a href="/records" class="btn btn-ghost">View All Records →</a>
+        </div>
+
+        <div th:if="${activeRecords.isEmpty()}" class="empty-state">
+            <div class="empty-icon">🚗</div>
+            <p>No vehicles currently parked</p>
+        </div>
+
+        <div th:unless="${activeRecords.isEmpty()}" class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ticket</th>
+                        <th>License Plate</th>
+                        <th>Driver</th>
+                        <th>Slot</th>
+                        <th>Type</th>
+                        <th>Check-In Time</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="record : ${activeRecords}">
+                        <td><span class="ticket-code" th:text="${record.ticketNumber}"></span></td>
+                        <td><strong th:text="${record.licensePlate}"></strong></td>
+                        <td th:text="${record.driverName != null ? record.driverName : '—'}"></td>
+                        <td><span class="slot-pill" th:text="${record.parkingSlot.slotNumber}"></span></td>
+                        <td>
+                            <span th:class="'slot-badge badge-' + ${record.parkingSlot.slotType.name().toLowerCase()}"
+                                  th:text="${record.parkingSlot.slotType}"></span>
+                        </td>
+                        <td th:text="${#temporals.format(record.checkInTime, 'dd MMM yyyy HH:mm')}"></td>
+                        <td>
+                            <a th:href="@{/check-out}" class="btn btn-sm btn-danger">Check Out</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

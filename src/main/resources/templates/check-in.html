@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkSmart — Check In</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<nav class="sidebar">
+    <div class="brand">
+        <span class="brand-icon">🅿</span>
+        <span class="brand-name">ParkSmart</span>
+    </div>
+    <ul class="nav-links">
+        <li><a href="/"><span>⬛</span> Dashboard</a></li>
+        <li><a href="/check-in" class="active"><span>⬆</span> Check In</a></li>
+        <li><a href="/check-out"><span>⬇</span> Check Out</a></li>
+        <li><a href="/records"><span>🗒</span> Records</a></li>
+        <li><a href="/slots"><span>🔲</span> Slots Map</a></li>
+        <li><a href="/h2-console" target="_blank"><span>🗄</span> DB Console</a></li>
+    </ul>
+    <div class="sidebar-footer"><span class="version">v1.0.0</span></div>
+</nav>
+
+<main class="main-content">
+    <header class="page-header">
+        <div>
+            <h1>Vehicle Check In</h1>
+            <p class="subtitle">Register a new vehicle entry</p>
+        </div>
+    </header>
+
+    <!-- Availability Summary -->
+    <section class="stats-grid stats-grid-3">
+        <div class="stat-card stat-vip">
+            <div class="stat-label">VIP Slots Available</div>
+            <div class="stat-value" th:text="${stats.vipSlots - stats.vipOccupied}">0</div>
+            <div class="stat-sub">$<span th:text="${#numbers.formatDecimal(2.50 * 2, 1, 2)}">5.00</span>/hr</div>
+        </div>
+        <div class="stat-card stat-std">
+            <div class="stat-label">Standard Slots Available</div>
+            <div class="stat-value" th:text="${stats.standardSlots - stats.standardOccupied}">0</div>
+            <div class="stat-sub">$2.50/hr</div>
+        </div>
+        <div class="stat-card stat-compact">
+            <div class="stat-label">Compact Slots Available</div>
+            <div class="stat-value" th:text="${stats.compactSlots - stats.compactOccupied}">0</div>
+            <div class="stat-sub">$1.88/hr</div>
+        </div>
+    </section>
+
+    <section class="section-card form-card">
+        <h2 class="section-title">Entry Details</h2>
+
+        <form id="checkInForm" class="parking-form">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="licensePlate">License Plate <span class="required">*</span></label>
+                    <input type="text" id="licensePlate" name="licensePlate"
+                           placeholder="e.g. ABC-1234" required class="form-input"
+                           style="text-transform:uppercase">
+                </div>
+                <div class="form-group">
+                    <label for="driverName">Driver Name</label>
+                    <input type="text" id="driverName" name="driverName"
+                           placeholder="e.g. John Doe" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label for="vehicleType">Vehicle Type</label>
+                    <select id="vehicleType" name="vehicleType" class="form-input">
+                        <option value="">Select type...</option>
+                        <option value="Sedan">Sedan</option>
+                        <option value="SUV">SUV</option>
+                        <option value="Truck">Truck</option>
+                        <option value="Motorcycle">Motorcycle</option>
+                        <option value="Van">Van</option>
+                        <option value="Sports Car">Sports Car</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="slotType">Slot Type <span class="required">*</span></label>
+                    <select id="slotType" name="slotType" class="form-input" required>
+                        <option value="">Choose slot type...</option>
+                        <option value="VIP">VIP — Premium ($5.00/hr)</option>
+                        <option value="STANDARD">Standard ($2.50/hr)</option>
+                        <option value="COMPACT">Compact — Small cars ($1.88/hr)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-large">⬆ Check In Vehicle</button>
+                <a href="/" class="btn btn-ghost">Cancel</a>
+            </div>
+        </form>
+    </section>
+
+    <!-- Success Modal -->
+    <div id="successModal" class="modal-overlay" style="display:none;">
+        <div class="modal">
+            <div class="modal-icon success">✓</div>
+            <h2>Check In Successful!</h2>
+            <div class="ticket-box">
+                <div class="ticket-label">Ticket Number</div>
+                <div class="ticket-number" id="ticketDisplay">—</div>
+            </div>
+            <div class="ticket-details" id="ticketDetails"></div>
+            <div class="modal-actions">
+                <button onclick="printTicket()" class="btn btn-ghost">🖨 Print Ticket</button>
+                <button onclick="closeModal()" class="btn btn-primary">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="errorBanner" class="error-banner" style="display:none;"></div>
+</main>
+
+<script th:src="@{/js/app.js}"></script>
+<script>
+document.getElementById('checkInForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    btn.disabled = true;
+    btn.textContent = 'Processing...';
+
+    const payload = {
+        licensePlate: document.getElementById('licensePlate').value,
+        driverName: document.getElementById('driverName').value,
+        vehicleType: document.getElementById('vehicleType').value,
+        slotType: document.getElementById('slotType').value
+    };
+
+    try {
+        const res = await fetch('/api/parking/check-in', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || 'Check-in failed');
+
+        document.getElementById('ticketDisplay').textContent = data.ticketNumber;
+        document.getElementById('ticketDetails').innerHTML = `
+            <p>🚗 <strong>${data.licensePlate}</strong> — ${data.vehicleType || 'N/A'}</p>
+            <p>📍 Slot <strong>${data.parkingSlot.slotNumber}</strong> (${data.parkingSlot.slotType})</p>
+            <p>⏰ ${new Date(data.checkInTime).toLocaleString()}</p>
+        `;
+        document.getElementById('successModal').style.display = 'flex';
+        document.getElementById('checkInForm').reset();
+    } catch (err) {
+        showError(err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '⬆ Check In Vehicle';
+    }
+});
+
+function closeModal() {
+    document.getElementById('successModal').style.display = 'none';
+}
+function showError(msg) {
+    const el = document.getElementById('errorBanner');
+    el.textContent = '⚠ ' + msg;
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 5000);
+}
+function printTicket() {
+    window.print();
+}
+</script>
+</body>
+</html>

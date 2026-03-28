@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkSmart — Records</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<nav class="sidebar">
+    <div class="brand">
+        <span class="brand-icon">🅿</span>
+        <span class="brand-name">ParkSmart</span>
+    </div>
+    <ul class="nav-links">
+        <li><a href="/"><span>⬛</span> Dashboard</a></li>
+        <li><a href="/check-in"><span>⬆</span> Check In</a></li>
+        <li><a href="/check-out"><span>⬇</span> Check Out</a></li>
+        <li><a href="/records" class="active"><span>🗒</span> Records</a></li>
+        <li><a href="/slots"><span>🔲</span> Slots Map</a></li>
+        <li><a href="/h2-console" target="_blank"><span>🗄</span> DB Console</a></li>
+    </ul>
+    <div class="sidebar-footer"><span class="version">v1.0.0</span></div>
+</nav>
+
+<main class="main-content">
+    <header class="page-header">
+        <div>
+            <h1>Parking Records</h1>
+            <p class="subtitle">Full history of all parking sessions</p>
+        </div>
+        <div class="header-actions">
+            <div class="search-wrap">
+                <input type="text" id="searchInput" placeholder="Search license plate..." class="form-input search-input">
+                <button onclick="searchPlate()" class="btn btn-ghost">🔍 Search</button>
+                <button onclick="clearSearch()" class="btn btn-ghost">✕ Clear</button>
+            </div>
+        </div>
+    </header>
+
+    <section class="section-card">
+        <div th:if="${records.isEmpty()}" class="empty-state">
+            <div class="empty-icon">🗒</div>
+            <p>No parking records found</p>
+        </div>
+
+        <div th:unless="${records.isEmpty()}" class="table-wrap" id="recordsTableWrap">
+            <table class="data-table" id="recordsTable">
+                <thead>
+                    <tr>
+                        <th>Ticket</th>
+                        <th>License Plate</th>
+                        <th>Driver</th>
+                        <th>Vehicle</th>
+                        <th>Slot</th>
+                        <th>Check In</th>
+                        <th>Check Out</th>
+                        <th>Hours</th>
+                        <th>Fee</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="record : ${records}">
+                        <td><span class="ticket-code" th:text="${record.ticketNumber}"></span></td>
+                        <td><strong th:text="${record.licensePlate}"></strong></td>
+                        <td th:text="${record.driverName != null ? record.driverName : '—'}"></td>
+                        <td th:text="${record.vehicleType != null ? record.vehicleType : '—'}"></td>
+                        <td>
+                            <span class="slot-pill" th:text="${record.parkingSlot.slotNumber}"></span>
+                            <span th:class="'slot-badge badge-' + ${record.parkingSlot.slotType.name().toLowerCase()}"
+                                  th:text="${record.parkingSlot.slotType}"></span>
+                        </td>
+                        <td th:text="${#temporals.format(record.checkInTime, 'dd MMM HH:mm')}"></td>
+                        <td th:text="${record.checkOutTime != null ? #temporals.format(record.checkOutTime, 'dd MMM HH:mm') : '—'}"></td>
+                        <td th:text="${record.totalHours != null ? record.totalHours + 'h' : '—'}"></td>
+                        <td>
+                            <span th:if="${record.totalFee != null}"
+                                  th:text="'$' + ${#numbers.formatDecimal(record.totalFee, 1, 2)}"></span>
+                            <span th:unless="${record.totalFee != null}">—</span>
+                        </td>
+                        <td>
+                            <span th:class="${record.status.name() == 'ACTIVE'} ? 'status-badge status-active' : 'status-badge status-done'"
+                                  th:text="${record.status}"></span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div id="searchResults" style="display:none;" class="section-card">
+        <div class="section-header">
+            <h2 class="section-title">Search Results</h2>
+            <button onclick="clearSearch()" class="btn btn-ghost">✕ Clear</button>
+        </div>
+        <div id="searchResultsBody" class="table-wrap"></div>
+    </div>
+
+    <div id="errorBanner" class="error-banner" style="display:none;"></div>
+</main>
+
+<script th:src="@{/js/app.js}"></script>
+<script>
+async function searchPlate() {
+    const q = document.getElementById('searchInput').value.trim();
+    if (!q) return;
+    try {
+        const res = await fetch(`/api/parking/search?plate=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        if (data.length === 0) {
+            document.getElementById('searchResultsBody').innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div><p>No records found for that plate</p></div>';
+        } else {
+            const rows = data.map(r => `
+                <tr>
+                    <td><span class="ticket-code">${r.ticketNumber}</span></td>
+                    <td><strong>${r.licensePlate}</strong></td>
+                    <td>${r.driverName || '—'}</td>
+                    <td>${r.vehicleType || '—'}</td>
+                    <td><span class="slot-pill">${r.parkingSlot.slotNumber}</span></td>
+                    <td>${new Date(r.checkInTime).toLocaleString()}</td>
+                    <td>${r.checkOutTime ? new Date(r.checkOutTime).toLocaleString() : '—'}</td>
+                    <td>${r.totalHours ? r.totalHours + 'h' : '—'}</td>
+                    <td>${r.totalFee ? '$' + parseFloat(r.totalFee).toFixed(2) : '—'}</td>
+                    <td><span class="status-badge ${r.status === 'ACTIVE' ? 'status-active' : 'status-done'}">${r.status}</span></td>
+                </tr>`).join('');
+
+            document.getElementById('searchResultsBody').innerHTML = `
+                <table class="data-table">
+                    <thead><tr>
+                        <th>Ticket</th><th>Plate</th><th>Driver</th><th>Vehicle</th>
+                        <th>Slot</th><th>Check In</th><th>Check Out</th>
+                        <th>Hours</th><th>Fee</th><th>Status</th>
+                    </tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+        }
+        document.getElementById('recordsTableWrap') && (document.getElementById('recordsTableWrap').style.display = 'none');
+        document.getElementById('searchResults').style.display = 'block';
+    } catch(err) {
+        document.getElementById('errorBanner').textContent = '⚠ ' + err.message;
+        document.getElementById('errorBanner').style.display = 'block';
+    }
+}
+
+function clearSearch() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').style.display = 'none';
+    const tw = document.getElementById('recordsTableWrap');
+    if (tw) tw.style.display = 'block';
+}
+
+document.getElementById('searchInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') searchPlate();
+});
+</script>
+</body>
+</html>
